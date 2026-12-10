@@ -1,0 +1,39 @@
+---
+- name: Assert supported VM platform
+  ansible.builtin.assert:
+    that:
+      - ansible_distribution in ["Debian", "Ubuntu"]
+      - ansible_architecture == "x86_64"
+- name: Install base packages and remote module dependencies
+  ansible.builtin.apt:
+    name: [ca-certificates, curl, gnupg, openssh-server, ufw, python3-debian, python3-requests]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+- name: Detect installed Docker Engine
+  ansible.builtin.command: docker --version
+  register: docker_installed
+  changed_when: false
+  failed_when: false
+- name: Add Docker official repository on new VM
+  ansible.builtin.deb822_repository:
+    name: docker
+    types: [deb]
+    uris: "https://download.docker.com/linux/{{ ansible_distribution | lower }}"
+    suites: "{{ ansible_distribution_release }}"
+    components: [stable]
+    architectures: [amd64]
+    signed_by: "https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg"
+    state: present
+  when: docker_installed.rc != 0
+- name: Install Docker Engine on new VM
+  ansible.builtin.apt:
+    name: [docker-ce, docker-ce-cli, containerd.io, docker-buildx-plugin, docker-compose-plugin]
+    state: present
+    update_cache: true
+  when: docker_installed.rc != 0
+- name: Enable Docker service
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true

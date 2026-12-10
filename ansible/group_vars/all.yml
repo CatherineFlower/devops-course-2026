@@ -1,0 +1,6 @@
+---
+app_image: "ghcr.io/catherineflower/devops-ci-app"
+app_tag: "a2e9ce548bd259c28039b15eec5f83b769df2d78"
+app_container_name: "devops-ci-app"
+app_host_port: 5003
+app_internal_port: 5000
