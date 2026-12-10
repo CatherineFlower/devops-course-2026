@@ -1,0 +1,47 @@
+---
+- name: Create automation user
+  ansible.builtin.user:
+    name: devops
+    shell: /bin/bash
+    groups: sudo
+    append: true
+    create_home: true
+- name: Create SSH directory
+  ansible.builtin.file:
+    path: /home/devops/.ssh
+    state: directory
+    owner: devops
+    group: devops
+    mode: "0700"
+- name: Install automation public key
+  ansible.posix.authorized_key:
+    user: devops
+    state: present
+    key: "{{ lookup('file', lookup('env', 'HOME') + '/.ssh/devops_vm.pub') }}"
+    manage_dir: false
+- name: Allow non-interactive automation sudo
+  ansible.builtin.copy:
+    content: "devops ALL=(ALL) NOPASSWD:ALL\n"
+    dest: /etc/sudoers.d/devops-pr11
+    owner: root
+    group: root
+    mode: "0440"
+    validate: "visudo -cf %s"
+- name: Read effective SSH settings (existing VM)
+  ansible.builtin.command: sshd -T
+  register: ssh_effective
+  changed_when: false
+- name: Assert existing SSH hardening is preserved
+  ansible.builtin.assert:
+    that:
+      - "'passwordauthentication no' in ssh_effective.stdout"
+      - "'permitrootlogin no' in ssh_effective.stdout"
+- name: Read current UFW rules (do not change existing VM rules)
+  ansible.builtin.command: ufw status
+  environment:
+    LC_ALL: C
+  register: firewall_state
+  changed_when: false
+- name: Assert existing firewall is active
+  ansible.builtin.assert:
+    that: "'Status: active' in firewall_state.stdout"
